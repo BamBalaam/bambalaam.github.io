@@ -39,16 +39,6 @@
   min-width: 0;
 }
 
-/* Overlap highlight band */
-.gantt-overlap-band {
-  position: absolute;
-  top: 1.75rem;
-  bottom: 0;
-  background: var(--md-default-fg-color--lightest);
-  pointer-events: none;
-  z-index: 0;
-}
-
 /* Year axis */
 .gantt-axis {
   position: relative;
@@ -94,6 +84,22 @@
 .gantt-bar--current {
   background: var(--md-default-fg-color--light);
   border-radius: 3px 0 0 3px;
+  /* Let the label spill past a short solid bar, over the faded future part */
+  overflow: visible;
+}
+
+.gantt-bar--current .gantt-bar-label {
+  position: relative;
+  z-index: 3;
+  overflow: visible;
+  flex: 0 0 auto;
+}
+
+/* Faded extension past today: theoretical future time for ongoing roles */
+.gantt-bar--future {
+  background: var(--md-default-fg-color--light);
+  border-radius: 0 3px 3px 0;
+  opacity: 0.3;
 }
 
 .gantt-bar-label {
@@ -105,34 +111,13 @@
   letter-spacing: 0.03em;
 }
 
-/* Overlap label below the chart */
-.gantt-footer {
-  margin-top: 0.4rem;
-}
-
-.gantt-footer-track {
-  position: relative;
-  flex: 1;
-}
-
-.gantt-overlap-label {
-  position: absolute;
-  font-size: 0.6rem;
-  font-family: var(--md-code-font);
-  color: var(--md-default-fg-color--lighter);
-  transform: translateX(-50%);
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
 @media screen and (max-width: 768px) {
   .gantt-wrapper {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
 
-  .gantt,
-  .gantt-footer {
+  .gantt {
     min-width: 580px;
   }
 }

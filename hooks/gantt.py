@@ -28,17 +28,8 @@ def _fmt_month_year(d: date) -> str:
     return f"{_MONTHS[d.month - 1]} {d.year}"
 
 
-def _merge_intervals(intervals: list[tuple[date, date]]) -> list[tuple[date, date]]:
-    if not intervals:
-        return []
-    intervals = sorted(intervals, key=lambda x: x[0])
-    merged: list[list[date]] = [list(intervals[0])]
-    for start, end in intervals[1:]:
-        if start <= merged[-1][1]:
-            merged[-1][1] = max(merged[-1][1], end)
-        else:
-            merged.append([start, end])
-    return [(s, e) for s, e in merged]
+# How far past "today" an ongoing bar extends, as a faded "future" segment.
+_FUTURE_PAD_DAYS = 250
 
 
 def _build_gantt_html(data: dict[str, Any]) -> str:
@@ -64,26 +55,6 @@ def _build_gantt_html(data: dict[str, Any]) -> str:
         if jan1 <= t_end:
             year_ticks.append((year, _pct(jan1, t_start, span)))
 
-    # Overlap detection: compare every bar in track i against every bar in track j (i < j)
-    raw_overlaps: list[tuple[date, date]] = []
-    for i in range(len(tracks)):
-        for j in range(i + 1, len(tracks)):
-            for bar_i in tracks[i]["bars"]:
-                for bar_j in tracks[j]["bars"]:
-                    ov_start = max(bar_i["_start"], bar_j["_start"])
-                    ov_end = min(bar_i["_end"], bar_j["_end"])
-                    if ov_start < ov_end:
-                        raw_overlaps.append((ov_start, ov_end))
-
-    merged_overlaps = _merge_intervals(raw_overlaps)
-
-    overlap_bands = "\n".join(
-        f'      <div class="gantt-overlap-band"'
-        f' style="left:{_pct(ov_s, t_start, span)}%;'
-        f'width:{(ov_e - ov_s).days / span * 100:.1f}%;"></div>'
-        for ov_s, ov_e in merged_overlaps
-    )
-
     year_spans = "".join(
         f'\n        <span class="gantt-year" style="left:{left}%">{year}</span>'
         for year, left in year_ticks
@@ -102,6 +73,17 @@ def _build_gantt_html(data: dict[str, Any]) -> str:
                 f'        <div class="{css_class}" style="left:{left}%;width:{width}%"'
                 f' title="{title}"><span class="gantt-bar-label">{bar["short_label"]}</span></div>'
             )
+            # Ongoing bars extend past today as a faded "future" segment.
+            # It carries the same title so the tooltip covers the whole bar.
+            if bar["_current"]:
+                future_end = min(bar["_end"] + timedelta(days=_FUTURE_PAD_DAYS), t_end)
+                future_width = (future_end - bar["_end"]).days / span * 100
+                if future_width > 0:
+                    bar_divs.append(
+                        f'        <div class="gantt-bar gantt-bar--future"'
+                        f' style="left:{_pct(bar["_end"], t_start, span)}%;'
+                        f'width:{future_width:.1f}%" title="{title}"></div>'
+                    )
         track_rows.append(
             '      <div class="gantt-track">\n' + "\n".join(bar_divs) + '\n      </div>'
         )
@@ -109,14 +91,6 @@ def _build_gantt_html(data: dict[str, Any]) -> str:
     label_divs = "\n".join(
         f'      <div class="gantt-label">{track["role"]}</div>'
         for track in tracks
-    )
-
-    # Overlap footer labels: positioned at band midpoint (CSS centers via translateX(-50%))
-    footer_labels = "\n".join(
-        f'      <span class="gantt-overlap-label"'
-        f' style="left:{_pct(ov_s + timedelta(days=(ov_e - ov_s).days // 2), t_start, span)}%">'
-        f'{_fmt_month_year(ov_s)} – {_fmt_month_year(ov_e)}</span>'
-        for ov_s, ov_e in merged_overlaps
     )
 
     return f"""\
@@ -127,16 +101,9 @@ def _build_gantt_html(data: dict[str, Any]) -> str:
 {label_divs}
     </div>
     <div class="gantt-tracks">
-{overlap_bands}
       <div class="gantt-axis">{year_spans}
       </div>
 {chr(10).join(track_rows)}
-    </div>
-  </div>
-  <div class="gantt-footer">
-    <div class="gantt-footer-spacer"></div>
-    <div class="gantt-footer-track">
-{footer_labels}
     </div>
   </div>
 </div>"""
