@@ -40,7 +40,7 @@ label[for=q]{font-weight:600;display:block;margin-bottom:6px}
 .row button{font:inherit;font-weight:600;padding:0 16px;border:0;border-radius:8px;background:var(--ink);color:#fff;cursor:pointer;min-height:44px}
 #res{margin-top:10px}
 .card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
-.card b.m{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;margin-right:6px}
+b.m{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;margin-right:6px}
 .note{color:var(--mute);font-size:13px}
 #legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #legend button{width:100%;display:flex;align-items:center;gap:8px;font:inherit;font-size:14px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;min-height:44px}
@@ -86,13 +86,15 @@ summary{cursor:pointer;font-weight:600}
   <p class="note" style="margin-top:0">1 maille principale, puis jusqu'à 2 mailles contiguës.</p>
   <ul id="legend"></ul>
   <div id="detail"></div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:18px 0 0">
   <h2>Affichage</h2>
   <div class="lay">
     <label><input type="checkbox" id="lz" checked> Zones (contour approximatif)</label>
     <label><input type="checkbox" id="lr" checked> Rues</label>
     <label><input type="checkbox" id="la" checked> Adresses (points)</label>
   </div>
-  <p class="note">Point plein : numéro dans une plage de la liste officielle. Point creux : numéro hors des plages listées, rattaché à la maille de sa rue (à vérifier).</p>
+  <p class="note">Point plein : numéro dans une plage de la liste officielle.<br>Point creux : numéro hors des plages listées, rattaché à la maille de sa rue (à vérifier).</p>
+  <hr style="border:0;border-top:1px solid var(--line);margin:18px 0 12px">
   <details id="unm"><summary>Rues de la liste non trouvées sur OpenStreetMap</summary><ul></ul></details>
   <p class="src">Liste des rues et numéros : <a href="https://parking.brussels/fr/watermael-boitsfort-liste-des-mailles" target="_blank" rel="noopener">parking.brussels</a> (lue le 10/12/2026). Tracés : OpenStreetMap via Overpass, recalculés à l'ouverture. Les contours de zones sont déduits des adresses : en cas de doute, la liste et la <a href="https://geodata.parking.brussels/client/view/map/84fd62a7-041b-4c03-9c17-d8351de242da/153001/165692/8.0" target="_blank" rel="noopener">carte officielle</a> font foi.</p>
 </aside>
@@ -460,7 +462,7 @@ function renderSel(msg, zoom) {
     h += `<p class="note">${sel.extra.length < 2 ? `Ajoute jusqu'à ${2 - sel.extra.length} maille${sel.extra.length ? '' : 's'} contiguë${sel.extra.length ? '' : 's'} : ${cands.filter(m => !sel.extra.includes(m)).map(m => 'maille ' + m).join(', ') || 'aucune'}.` : 'Sélection complète : maille principale et deux mailles contiguës.'}${ADJ ? '' : ' (Contiguïté pas encore calculée : toutes les mailles sont proposées.)'}</p>`;
     h += `<label class="note" style="display:flex;gap:6px;align-items:center;margin:4px 0 8px"><input type="checkbox" id="free"${free ? ' checked' : ''}> Proposer toutes les mailles (si la contiguïté calculée te semble fausse)</label>`;
     h += `<button type="button" class="ghost" id="reset">Tout désélectionner</button></div>`;
-    h += all.map((m, i) => `<details${i === 0 ? ' open' : ''}><summary>${chip(m)}${i === 0 ? 'principale' : 'contiguë'} · ${ENTRIES.filter(e => e.m === m).length} rues</summary><table><tbody>${ENTRIES.filter(e => e.m === m).map(e => `<tr><td>${esc(e.s)}</td><td>${esc(e.r || 'toute la rue')}</td></tr>`).join('')}</tbody></table></details>`).join('');
+    h += all.map((m, i) => `<details><summary>${chip(m)}${i === 0 ? 'principale' : 'contiguë'} · ${ENTRIES.filter(e => e.m === m).length} rues <span class="note" style="font-weight:400">(clique pour les voir)</span></summary><table><tbody>${ENTRIES.filter(e => e.m === m).map(e => `<tr><td>${esc(e.s)}</td><td>${esc(e.r || 'toute la rue')}</td></tr>`).join('')}</tbody></table></details>`).join('');
   }
   if (msg) h = `<p class="warn">${esc(msg)}</p>` + h;
   $('#detail').innerHTML = h;
