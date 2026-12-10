@@ -384,6 +384,8 @@ function resolveKey(name) {
   for (const p of parts) { const n = norm(p), ks = (BYSTRIP.get(strip(n)) || []).filter(k => sameType(n, k)); if (ks.length === 1) return ks[0]; }
   return null;
 }
+/* rues en double dans la liste : maille affichée par défaut pour les numéros communs */
+const PREFER = {[norm('Avenue Delleur')]: 9};
 function assign(k, n) {
   const es = BYKEY.get(k); if (!es) return null;
   const ms = [...new Set(es.map(e => e.m))];
@@ -391,7 +393,7 @@ function assign(k, n) {
   const hit = es.filter(e => e.segs.some(g => g.all || (n >= g.a && n <= g.b && (g.p == null || g.p === n % 2))));
   const hm = [...new Set(hit.map(e => e.m))];
   if (hm.length === 1) return {m: hm[0], q: 'exact', e: hit[0]};
-  if (hm.length > 1) return {m: hm[0], q: 'ambigu', e: hit[0], alts: hm};
+  if (hm.length > 1) { const pm = hm.includes(PREFER[k]) ? PREFER[k] : hm[0]; return {m: pm, q: 'ambigu', e: hit.find(e => e.m === pm), alts: hm}; }
   if (ms.length === 1) return {m: ms[0], q: 'rue', e: es[0]};
   let best = es[0], bd = Infinity;
   for (const e of es) for (const g of e.segs) {
