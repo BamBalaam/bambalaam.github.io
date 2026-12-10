@@ -13,7 +13,7 @@ hide:
 ## Experience
 
 For more information and descriptions, please check my
-<a href="https://www.linkedin.com/in/andremadeiracortes/" target="_blank">LinkedIn</a> page.
+<a href="https://www.linkedin.com/in/amadeiracortes/" target="_blank">LinkedIn</a> page.
 Highlighting a specific bar outputs the exact dates.
 
 <!-- gantt -->
