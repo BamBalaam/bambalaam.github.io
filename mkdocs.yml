@@ -76,7 +76,7 @@ plugins:
 nav:
   - Home: index.md
   - About: about.md
-  - Projects: projects.md
+  - Projects: projects/index.md
   - Articles:
     - blog/index.md
   - Now: now.md

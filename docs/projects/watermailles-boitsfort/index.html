@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watermailles-Boitsfort</title>
+<meta name="description" content="Carte OpenStreetMap interactive des 11 mailles de stationnement de Watermael-Boitsfort : rues et adresses coloriées par maille, recherche par adresse.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: outil municipal clair, précis, calme
+   IDEA: le plan de quartier affiché au guichet, avec sa légende numérotée
+   PICTURE: la carte OSM plein écran, rues et adresses coloriées par maille
+   COLOUR and TYPE: blanc, encre #14213d, 11 couleurs franches; Public Sans
+   LAYOUT: panneau légende à gauche, carte à droite; empilés sous 760px */
+:root{color-scheme:light;--bg:#fff;--ink:#14213d;--mute:#5b6478;--line:#e3e6ee;--acc:#0b5fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:360px minmax(0,1fr);overflow:hidden}
+#panel{overflow-y:auto;padding:20px 20px 28px;border-right:1px solid var(--line)}
+#map{height:100%}
+.brand{font:400 22px/1.05 "Archivo Black","Public Sans",sans-serif;letter-spacing:-.01em;margin:4px 0 10px}
+.brand>span{display:block}
+.brand .mesh{display:inline-block;font-size:44px;line-height:1.05;color:#fff;padding:.02em .2em .1em;margin:6px 0 8px -.06em;border-radius:10px;transform:rotate(-2deg);text-shadow:0 2px 3px rgba(0,0,0,.5);
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.28) 0 1.5px,transparent 1.5px 8px),repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 1.5px,transparent 1.5px 8px),
+  linear-gradient(100deg,#e6194b 0 9%,#1f9e44 9% 18%,#2f5bd3 18% 27%,#f58231 27% 36%,#8e2bb8 36% 45%,#0fa3b8 45% 55%,#e83fcf 55% 64%,#8a5a1a 64% 73%,#7a0019 73% 82%,#5c8f00 82% 91%,#0b1f6b 91%);
+  box-shadow:0 4px 0 #14213d}
+.brand .mesh{display:block;width:max-content}
+.sub{margin:0;color:var(--mute);font-size:14px}
+h2{font-size:15px;margin:22px 0 8px}
+#status{font-size:13px;color:var(--mute);margin:8px 0 14px;min-height:20px}
+#status button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer;margin-left:4px}
+label[for=q]{font-weight:600;display:block;margin-bottom:6px}
+.row{display:flex;gap:6px}
+#q{flex:1;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid #c6ccd9;border-radius:8px}
+#q:focus,button:focus-visible{outline:3px solid #9cc0ff;outline-offset:1px}
+.row button{font:inherit;font-weight:600;padding:0 16px;border:0;border-radius:8px;background:var(--ink);color:#fff;cursor:pointer;min-height:44px}
+#res{margin-top:10px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.card b.m{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;margin-right:6px}
+.note{color:var(--mute);font-size:13px}
+#legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#legend button{width:100%;display:flex;align-items:center;gap:8px;font:inherit;font-size:14px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;min-height:44px}
+#legend button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.sw{width:16px;height:16px;border-radius:4px;flex:none}
+#legend small{color:var(--mute);margin-left:auto}
+#legend em{display:block;font-style:normal;font-weight:600;font-size:12px;color:var(--mute)}
+#legend button[data-role=main]{border:2px solid var(--ink);background:#f3f5fa}
+#legend button[data-role=extra]{border:2px solid #7d8597}
+#legend button[data-role=cand]{border-style:dashed;border-color:#7d8597}
+#legend button[data-role=off]{opacity:.45}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.warn{background:#fff4e5;border:1px solid #f5c27a;border-radius:8px;padding:8px 10px;font-size:13px;margin:0 0 8px}
+.ghost{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+#detail details table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+#detail{margin-top:10px}
+#detail table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+#detail td{border-top:1px solid var(--line);padding:4px 0;vertical-align:top}
+#detail td+td{padding-left:8px;color:var(--mute)}
+.lay label{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
+.lay input{width:18px;height:18px}
+details{margin-top:14px;font-size:13px}
+summary{cursor:pointer;font-weight:600}
+.src{font-size:12.5px;color:var(--mute);margin-top:18px}
+.src a{color:var(--acc)}
+.lbl{background:none;border:0}
+.lbl b{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 6px;border-radius:14px;color:#fff;font:800 14px "Public Sans",sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.leaflet-tooltip,.leaflet-popup-content{font:13px/1.45 "Public Sans",system-ui,sans-serif}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:58vh auto;overflow:auto;height:auto}#map{height:58vh;order:-1}#panel{border:0;overflow:visible}}
+</style>
+</head>
+<body>
+<aside id="panel">
+  <h1 class="brand" aria-label="Watermailles-Boitsfort"><span>Water</span><span class="mesh">mailles</span><span>-Boitsfort</span></h1>
+  <p class="sub">Les mailles de stationnement de Watermael-Boitsfort, sur OpenStreetMap</p>
+  <p id="status">Chargement de la carte…</p>
+  <form id="sf">
+    <label for="q">Trouver la maille d'une adresse</label>
+    <div class="row"><input id="q" list="streets" placeholder="ex. Avenue de Visé 40" autocomplete="off"><button type="submit">OK</button></div>
+  </form>
+  <div id="res"></div>
+  <h2>Mes mailles</h2>
+  <p class="note" style="margin-top:0">1 maille principale, puis jusqu'à 2 mailles contiguës.</p>
+  <ul id="legend"></ul>
+  <div id="detail"></div>
+  <h2>Affichage</h2>
+  <div class="lay">
+    <label><input type="checkbox" id="lz" checked> Zones (contour approximatif)</label>
+    <label><input type="checkbox" id="lr" checked> Rues</label>
+    <label><input type="checkbox" id="la" checked> Adresses (points)</label>
+  </div>
+  <p class="note">Point plein : numéro dans une plage de la liste officielle. Point creux : numéro hors des plages listées, rattaché à la maille de sa rue (à vérifier).</p>
+  <details id="unm"><summary>Rues de la liste non trouvées sur OpenStreetMap</summary><ul></ul></details>
+  <p class="src">Liste des rues et numéros : <a href="https://parking.brussels/fr/watermael-boitsfort-liste-des-mailles" target="_blank" rel="noopener">parking.brussels</a> (lue le 10/12/2026). Tracés : OpenStreetMap via Overpass, recalculés à l'ouverture. Les contours de zones sont déduits des adresses : en cas de doute, la liste et la <a href="https://geodata.parking.brussels/client/view/map/84fd62a7-041b-4c03-9c17-d8351de242da/153001/165692/8.0" target="_blank" rel="noopener">carte officielle</a> font foi.</p>
+</aside>
+<div id="map"></div>
+<datalist id="streets"></datalist>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.1.0/turf.min.js"></script>
+<script>
+{
+const RAW = `1|Place des Arcades|du 1 au 5 et du 2 au 6
+1|Avenue du Bois de la Cambre|du 1 au 25 et du 2 au 30
+1|Rue des Brebis|du 1 au 107
+1|Chemin des Chablis|du 2 au 4
+1|Rue de Chantilly|du 1 au 15 et du 2 au 18
+1|Dries|du 7 au 137 et du 22 au 120
+1|Rue de l'Élan|du 1 au 75 et du 2 au 82
+1|Rue Louis Ernotte|du 2 au 60
+1|Avenue des Jardinets|du 3 au 17 et du 2 au 24
+1|Rue des Lauriers|du 1 au 11 et du 2 au 10
+1|Avenue Marie-Clotilde|n° 1 et du 2 au 20
+1|Rue des Mérisiers|du 25 au 77 et du 26 au 54
+1|Avenue des Mûriers|du 1 au 33 et du 4 au 44
+1|Rue Edouard Olivier|du 1 au 61 et du 2 au 74
+1|Rue des Pierres Rouges|du 5 au 33 et du 2 au 32
+1|Rue du Relais|du 16 au 92
+1|Avenue des Taillis|du 1 au 19 et du 2 au 4
+1|Rue Lambert Vandervelde|du 1 au 97 et du 2 au 84
+1|Avenue de Visé|du 1 au 113 et du 2 au 104
+1|Drève des Volubilis|du 1 au 3 et du 2 au 20
+1|Drève des Weigélias|du 1 au 33 et du 2 au 40
+2|Square des Archiducs|du 1 au 11 et du 2 au 10
+2|Rue des Bégonias|du 1 au 85 et du 2 au 64
+2|Rue de la Bifurcation|du 5 au 9
+2|Avenue des Princes Brabançons|du 7 au 57 et du 44 au 64
+2|Rue du Brillant|du 11 au 27 et du 12 au 86
+2|Rue des Cèdres|du 1 au 11 et du 2 au 16
+2|Avenue du Col-Vert|du 1 au 5
+2|Avenue des Gerfauts|du 1 au 15 et du 2 au 10
+2|Rue du Gruyer|du 1 au 5 et du 12 au 50
+2|Avenue de la Héronnière|du 88 au 100
+2|Rue de la Houlette|du 28 au 42
+2|Rue du Loutrier|du 63 au 77 et du 52 au 74
+2|Avenue du Martin-Pêcheur|du 11 au 33 et du 2 au 20
+2|Avenue Charles Michiels|du 170A au 172
+2|Rue des Néfliers|du 4 au 30
+2|Rue des Pêcheries|du 1 au 97
+2|Avenue de la Sauvagine|du 1 au 9 et du 6 au 8
+2|Avenue de Tercoigne|du 5 au 45 et du 8 au 40
+2|Rue des Tritomas|du 1A au 39 et du 2 au 8
+3|Avenue de l'Arbalète|du 1 au 51 et du 6 au 60
+3|Square de l'Arbalète|du 1 au 11 et du 2 au 12
+3|Rue des Arcades|
+3|Rue de l'Avocette|du 1 au 9 et du 2 au 10
+3|Rue du Bien-Faire|du 5 au 89 et du 2 au 88
+3|Avenue des Bouleaux|du 1 au 31 et du 2 au 60
+3|Avenue du Cerf-Volant|du 1 au 23 et du 2 au 16
+3|Avenue Coloniale|du 3 au 47 et du 2 au 84
+3|Rue de l'Élan|du 1 au 5
+3|Rue des Épicéas|du 1 au 65A et du 2 au 94
+3|Rue Frémineur|du 1 au 31 et du 2 au 20
+3|Rue Gratès|du 3 au 93 et du 2 au 92
+3|Rue des Grèbes|du 1 au 7 et du 2 au 8
+3|Rue du Gruyer|du 2 au 8
+3|Place Eugène Keym|du 3 au 91 et du 4 au 90
+3|Rue du Loutrier|du 19 au 61 et du 32 au 42
+3|Rue de la Malle-Poste|du 1 au 13 et du 4 au 18
+3|Avenue des Noisetiers|du 1 au 75 et du 2 au 72
+3|Place de l'Octogone|du 1 au 17 et du 2 au 16
+3|Avenue des Ortolans|du 1 au 105 et du 2 au 86
+3|Rue du Pinson|du 141 au 187 et du 136 au 162
+3|Rue du Roitelet|du 1 au 35 et du 2 au 38
+3|Avenue de la Tenderie|du 31 au 83 et du 62A au 110
+3|Avenue Thomson|du 1 au 3 et n° 2
+3|Rue des Thuyas|du 1 au 23 et du 2 au 32
+3|Rue des Touristes|du 1 au 59 et du 2 au 24
+3|Avenue Emile Van Becelaere|du 29 au 141 et du 28 au 186
+3|Rue Théophile Vander Elst|du 1 au 161 et du 2 au 172
+3|Square Raymond Volckerick|du 1 au 31 et du 2 au 30
+3|Avenue Léopold Wiener|du 1 au 215 et du 2 au 118
+4|Rue de l'Autruche|du 1 au 55 et du 2 au 18
+4|Berensheide|du 1 au 95 et du 8 au 258
+4|Avenue des Cailles|du 1 au 131 et du 2 au 130
+4|Avenue Calypso|du 1 au 31 et du 2 au 22
+4|Place du Colibri|du 1 au 7 et du 2 au 6
+4|Avenue des Dryades|du 1 au 15 et du 2 au 28
+4|Rue de la Gélinotte|du 2 au 4
+4|Avenue des Hannetons|du 5 au 55 et du 2 au 58
+4|Avenue des Naïades|du 11 au 29 et du 2 au 14
+4|Avenue des Nymphes|du 1 au 61 et du 2 au 84
+4|Rue de l'Outarde|
+4|Avenue du Ramier|du 1 au 21 et du 4 au 38
+4|Rue de la Sarcelle|n° 1 et n° 2
+4|Avenue des Sylphes|du 1 au 19 et du 2 au 24
+4|Avenue des Tritons|du 1 au 89 et du 2 au 86
+4|Avenue Louis Vander Swaelmen|du 1 au 25 et du 2 au 12
+4|Avenue des Vestales|du 1 au 3 et n° 2
+4|Clos Joseph Hanse|du 1 au 9 et du 2 au 10
+5|Rue des Acanthes|du 1 au 15 et du 4 au 14
+5|Rue des Aconits|du 1 au 3 et n° 2
+5|Rue des Angéliques|n° 1
+5|Avenue des Archiducs|du 1 au 119 et du 2 au 82
+5|Avenue des Arums|n° 1
+5|Rue du Bruant|du 1 au 7 et n° 2
+5|Rue des Cannas|du 1 au 33 et du 2 au 44
+5|Rue du Coucou|du 1 au 17 et du 2 au 18
+5|Rue des Cyclamens|du 1 au 3 et du 2 au 6
+5|Avenue du Daim|du 5 au 51 et du 2 au 52
+5|Rue des Digitales|du 1 au 13
+5|Rue des Ellébores|du 1 au 37 et du 2 au 70
+5|Rue de l'Étourneau|du 1 au 5 et du 2 au 4
+5|Square de la Frégate|du 1 au 7 et du 2 au 4
+5|Rue du Friquet|du 1 au 45 et du 2 au 46
+5|Rue des Funkias|du 1 au 47 et du 2 au 16
+5|Rue des Gardénias|du 1 au 9 et du 2 au 6
+5|Avenue du Geai|du 1 au 31 et du 2 au 56
+5|Rue des Gentianes|
+5|Rue des Gloxinias|du 1 au 23 et du 2 au 18
+5|Avenue du Grand Forestier|du 3 au 5 et du 2 au 4
+5|Rue du Héron|n° 1
+5|Avenue de la Houlette|du 28 au 42
+5|Avenue du Houx|du 1 au 19 et du 2 au 42
+5|Rue de la Hulotte|du 1 au 23 et du 2 au 12
+5|Avenue du Pré des Agneaux|du 2 au 14
+5|Rue des Lobélias|
+5|Place du Logis|du 1 au 25 et du 2 au 26
+5|Rue du Loriot|du 1 au 41 et du 2 au 54
+5|Rue des Lupins|du 1 au 5 et du 2 au 6
+5|Place des Muscaris|du 1 au 3 et n° 2
+5|Rue des Nigelles|du 1 au 5 et du 2 au 6
+5|Rue des Oxalis|du 1 au 7 et du 2 au 8
+5|Rue des Passiflores|du 1 au 5 et du 2 au 30
+5|Rue des Pétunias|du 1 au 9 et du 2 au 44
+5|Rue des Phlox|du 1 au 5 et du 2 au 6
+5|Rue du Pic-Vert|du 1 au 13 et du 2 au 14
+5|Rue des Pyrèthres|du 1 au 35 et du 2 au 6
+5|Avenue du Ramier|du 1 au 21 et du 2 au 38
+5|Rue des Renoncules|du 6 au 38 et du 3 au 39
+5|Rue des Salvias|du 1 au 27 et du 2 au 24
+5|Rue des Saxifrages|n° 2
+5|Rue des Scabieuses|du 9 au 15 et du 14 au 16
+5|Rue des Scilles|du 1 au 9 et du 2 au 10
+5|Rue des Silènes|du 2 au 18
+5|Rue des Spirées|du 1 au 11 et du 2 au 12
+5|Place du Tarin|du 1 au 5 et du 2 au 6
+5|Rue du Troglodyte|du 1 au 5 et du 2 au 4
+5|Rue des Tubéreuses|du 1 au 3 et du 2 au 4
+5|Rue des Valérianes|du 3 au 5 et n° 2
+5|Avenue Théo Vanpé|du 18 au 20
+5|Place Joseph Wauters|du 1 au 15 et du 2 au 14
+5|Place des Zinnias|du 1 au 5 et du 2 au 6
+6|Avenue des Airelles|du 1 au 11 et du 2 au 4
+6|Rue des Archives|du 2 au 152
+6|Chaussée de Boitsfort|n° 61 et du 100 au 154A
+6|Avenue des Campanules|du 5 au 81 et du 2 au 60
+6|Avenue des Charançons|du 1 au 41 et du 2 au 30
+6|Square des Cicindèles|du 1 au 9 et du 2 au 12
+6|Avenue des Coccinelles|du 1 au 89 et du 2 au 112
+6|Avenue du Cor de Chasse|du 1 au 125 et du 2 au 110
+6|Avenue des Courtilières|du 1A au 15 et du 2 au 24
+6|Avenue des Criquets|du 1 au 29 et du 2A au 24
+6|Avenue des Longicornes|du 1 au 23 et du 2A au 26
+6|Avenue des Lucanes|du 9 au 43 et du 2 au 44
+6|Avenue des Lucioles|du 1 au 31 et du 2 au 44
+6|Avenue des Mantes|du 3 au 21 et du 2 au 16
+6|Avenue des Staphylins|du 3 au 17 et du 4 au 26
+7|Rue de l'Abreuvoir|du 1B au 11 et du 2A au 20
+7|Rue des Aigrettes|du 1 au 7 et du 2 au 8
+7|Rue de l'Aronde|du 5 au 17 et du 2 au 40
+7|Rue des Bengalis|du 1 au 9 et du 2 au 8
+7|Avenue Georges Benoidt|du 1 au 39 et du 2 au 50
+7|Rue de la Bergerette|du 1 au 5 et du 2 au 8
+7|Rue du Busard|n° 1 et du 2 au 14
+7|Square du Castel Fleuri|du 1 au 39 et du 2 au 22
+7|Rue Willy Coppens|du 1 au 21 et du 2 au 18
+7|Rue des Courlis|du 1 au 11 et du 2 au 12
+7|Avenue Delleur|du 11 au 57 et du 2 au 22
+7|Drève du Duc|du 5 au 137 et du 2 au 128
+7|Rue de l'Eider|du 1 au 23 et du 4 au 12
+7|Rue des Émérillons|du 1 au 15 et du 2 au 14
+7|Rue de l'Engoulevent|du 2 au 6
+7|Place Antoine Gilson|du 1 au 3 et du 2 au 6
+7|Avenue de l'Hermine|du 5 au 45 et du 12 au 44
+7|Hondenberg|du 2 au 4
+7|Rue des Ibis|du 1 au 13 et du 2 au 14
+7|Jagersveld|du 1 au 13 et du 2 au 12
+7|Drève de La Brise|du 25 au 37 et du 6 au 28
+7|Rue des Marcassins|du 1 au 3 et du 2 au 28
+7|Rue du Ministre|du 2A au 26
+7|Place Andrée Payfa-Fosseprez|du 1 au 13 et du 2 au 12
+7|Rue du Pinson|du 1 au 139 et du 2 au 126
+7|Rue de la Pintade|du 3 au 9 et du 2 au 8
+7|Rue des Pluviers|du 1 au 5 et du 2 au 6
+7|Rue des Sangliers|du 1 au 15 et du 2 au 16
+7|Avenue de la Tenderie|du 1A au 29 et du 18 au 62
+7|Avenue Emile Van Becelaere|du 1 au 27 et du 2 au 26
+7|Place Léopold Wiener|du 3 au 15 et du 2A au 14
+7|Allée Jacques Wiener|du 1 au 11
+8|Rue des Béguinettes|du 1 au 93 et du 2 au 60
+8|Square de la Cerisaie|du 1 au 7 et du 2 au 6
+8|Avenue du Dirigeable|du 1 au 53 et du 2 au 46
+8|Avenue des Dryades|du 17 au 71 et du 30 au 38
+8|Avenue de la Fauconnerie|du 1 au 167 et du 8 au 102
+8|Rue des Garennes|du 1 au 127 et du 2 au 106
+8|Rue de la Herse|du 1 au 53 et du 8 au 40
+8|Rue de l'Hospice communal|du 1 au 139 et du 2 au 120
+8|Karrenberg|du 5 au 53 et du 12 au 70
+8|Rue Nicolas-Remy Major Brück|du 1 au 3 et du 2 au 18
+8|Rue François Ruytinx|du 1 au 33 et du 8 au 32
+8|Rue des Trois Tilleuls|du 1 au 139 et du 2 au 32
+9|Avenue Delleur|du 11 au 57 et du 2 au 22
+9|Chaussée de la Hulpe|du 169 au 189 et du 150 au 178
+9|Boulevard du Souverain|du 1 au 25 et du 2 au 142
+9|Place Léopold Wiener|du 1 au 15 et du 4 au 14
+10|Drève de Bonne Odeur|du 1 au 13 et du 2 au 4
+10|Rue du Buis|du 1 au 59 et du 2 au 52
+10|Avenue Charle-Albert|du 1 au 13 et du 2 au 18
+10|Rue du Grand Veneur|du 1 au 51
+10|Krekelenberg|du 1 au 91 et du 2 au 104
+10|Avenue Jean-François Leemans|du 2 au 4
+10|Drève de la Louve|du 1 au 9 et du 4 au 6
+10|Rue Nisard|du 3 au 63 et du 2 au 6
+10|Tenreuken|du 32 au 34
+10|Rue de la Vénerie|du 1 au 37 et du 2 au 64
+11|Rue Auguste Beernaert|du 1 au 45 et du 2 au 32
+11|Clos des Chênes|du 1 au 11 et du 2 au 94
+11|Rue de la Citadelle|du 46 au 48
+11|Drève du Comte|
+11|Rue du Concours|du 1 au 15 et n° 2
+11|Rue Philippe Dewolfs|du 1 au 15 et du 2 au 12
+11|Rue Eigenhuis|du 1 au 17 et du 2 au 20
+11|Drève des Équipages|du 9 au 67 et du 2 au 40
+11|Chaussée de la Forêt de Soignes|
+11|Avenue de la Foresterie|du 2 au 40
+11|Heiligenborre|du 1 au 23 et du 4 au 56
+11|Drève Hendrickx|
+11|Kattenberg|du 1 au 5 et du 2 au 74
+11|Chaussée de La Hulpe|du 195 au 603 et du 180 au 420
+11|Drève des Libellules|du 1 au 7 et du 8 au 10
+11|Rue Middelbourg|du 5 au 85 et du 2 au 130
+11|Drève du Rembucher|du 31 au 91 et du 2 au 50
+11|Drève des Rhododendrons|du 5 au 15 et du 4 au 20
+11|Rue du Rouge-Gorge|du 3 au 11 et du 6 au 22
+11|Drève de Saint-Hubert|
+11|Rue de la Sapinière|du 1 au 117 et du 2 au 70
+11|Chemin des Silex|du 1 au 11 et n° 2
+11|Avenue Alfred Solvay|du 1 au 21 et du 2A au 14
+11|Rue du Triage|du 1 au 5 et du 2 au 14
+11|Drève des Tumuli|du 1 au 21 et du 6 au 22
+11|Avenue Van Kerm|du 1 au 9
+11|Place Rik Wouters|du 1 au 11 et du 2 au 12`;
+
+const COLORS = ['#e6194b','#1f9e44','#2f5bd3','#f58231','#8e2bb8','#0fa3b8','#e83fcf','#8a5a1a','#7a0019','#5c8f00','#0b1f6b'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[’'`´\-–.,()]/g, ' ').replace(/\s+/g, ' ').trim();
+const TYPE_RE = /^(rue|avenue|av|place|square|dreve|chemin|chaussee|boulevard|bd|clos|allee|sentier|impasse|parvis) (de la |de l |du |des |de |d )?/;
+const strip = k => k.replace(TYPE_RE, '');
+
+function parseRange(t) {
+  if (!t) return [{all: true}];
+  return t.split(/\s+et\s+/).map(s => {
+    let m = s.match(/du\s+(\d+)\s*[a-z]?\s+au\s+(\d+)/i);
+    if (m) { const a = +m[1], b = +m[2]; return {a: Math.min(a, b), b: Math.max(a, b), p: a % 2 === b % 2 ? a % 2 : null}; }
+    m = s.match(/(\d+)/);
+    if (m) { const n = +m[1]; return {a: n, b: n, p: n % 2}; }
+    return {all: true};
+  });
+}
+const ENTRIES = RAW.trim().split('\n').map(l => { const [m, s, r] = l.split('|'); return {m: +m, s, r: r || '', k: norm(s), segs: parseRange(r || '')}; });
+const BYKEY = new Map();
+for (const e of ENTRIES) { if (!BYKEY.has(e.k)) BYKEY.set(e.k, []); BYKEY.get(e.k).push(e); }
+const BYSTRIP = new Map();
+for (const k of BYKEY.keys()) { const s = strip(k); if (!BYSTRIP.has(s)) BYSTRIP.set(s, []); BYSTRIP.get(s).push(k); }
+
+function resolveKey(name) {
+  if (!name) return null;
+  const parts = String(name).split(/\s+-\s+|;/);
+  for (const p of parts) { const k = norm(p); if (BYKEY.has(k)) return k; }
+  for (const p of parts) { const ks = BYSTRIP.get(strip(norm(p))); if (ks && ks.length === 1) return ks[0]; }
+  return null;
+}
+function assign(k, n) {
+  const es = BYKEY.get(k); if (!es) return null;
+  const ms = [...new Set(es.map(e => e.m))];
+  if (n == null || isNaN(n)) return ms.length === 1 ? {m: ms[0], q: 'rue', e: es[0]} : {m: null, q: '?', alts: ms};
+  const hit = es.filter(e => e.segs.some(g => g.all || (n >= g.a && n <= g.b && (g.p == null || g.p === n % 2))));
+  const hm = [...new Set(hit.map(e => e.m))];
+  if (hm.length === 1) return {m: hm[0], q: 'exact', e: hit[0]};
+  if (hm.length > 1) return {m: hm[0], q: 'ambigu', e: hit[0], alts: hm};
+  if (ms.length === 1) return {m: ms[0], q: 'rue', e: es[0]};
+  let best = es[0], bd = Infinity;
+  for (const e of es) for (const g of e.segs) {
+    if (g.all) continue;
+    const d = (n < g.a ? g.a - n : n - g.b) + (g.p != null && g.p !== n % 2 ? 1000 : 0);
+    if (d < bd) { bd = d; best = e; }
+  }
+  return {m: best.m, q: 'proche', e: best};
+}
+const QTXT = {exact: 'numéro compris dans la plage listée', ambigu: 'numéro listé dans plusieurs mailles', rue: 'numéro hors des plages listées : maille de la rue, à vérifier', proche: 'numéro hors des plages listées : plage la plus proche, à vérifier'};
+const chip = m => `<b class="m" style="background:${COLORS[m - 1]}">Maille ${m}</b>`;
+const entriesTxt = k => BYKEY.get(k).map(e => `${chip(e.m)}${esc(e.s)} ${esc(e.r || '(toute la rue)')}`).join('<br>');
+
+/* ---------- carte ---------- */
+const map = L.map('map', {preferCanvas: true, zoomControl: true}).setView([50.797, 4.420], 14);
+/* Fond OpenStreetMap vectoriel d'OpenFreeMap : gratuit, sans clé, fonctionne aussi en fichier local */
+const ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+const base = st => L.maplibreGL ? L.maplibreGL({style: 'https://tiles.openfreemap.org/styles/' + st, attribution: ATTR}) : L.layerGroup();
+const bLiberty = base('liberty'), bPositron = base('positron'), bBright = base('bright');
+bLiberty.addTo(map);
+L.control.layers({'OpenStreetMap (Liberty)': bLiberty, 'OpenStreetMap clair (Positron)': bPositron, 'OpenStreetMap (Bright)': bBright}, null, {position: 'topright'}).addTo(map);
+L.control.scale({imperial: false}).addTo(map);
+
+const gZones = L.layerGroup().addTo(map), gStreets = L.layerGroup().addTo(map), gAddr = L.layerGroup().addTo(map), gLabels = L.layerGroup().addTo(map), gBoundary = L.layerGroup().addTo(map);
+const canvas = L.canvas({padding: 0.3});
+let ADDR = [], SEGS = [], ZONES = {}, ADJ = null, matched = new Set(), pin = null;
+const SKEY = 'wb-mailles-selection-v1';
+let sel = {main: null, extra: []};
+try { const v = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (v && v.main >= 1 && v.main <= 11) sel = {main: v.main, extra: (v.extra || []).filter(x => x >= 1 && x <= 11 && x !== v.main).slice(0, 2)}; } catch (e) { /* pas de stockage */ }
+
+/* légende (disponible même sans OSM) */
+$('#legend').innerHTML = COLORS.map((c, i) => `<li><button type="button" data-m="${i + 1}" aria-pressed="false"><span class="sw" style="background:${c}"></span><span>Maille ${i + 1}<em></em></span><small>${ENTRIES.filter(e => e.m === i + 1).length} rues</small></button></li>`).join('');
+$('#streets').innerHTML = [...new Set(ENTRIES.map(e => e.s))].sort((a, b) => a.localeCompare(b, 'fr')).map(s => `<option value="${esc(s)}">`).join('');
+
+let free = false;
+const isAdj = (a, b) => free || !ADJ || (ADJ[a] && ADJ[a].has(b));
+function role(m) {
+  if (!sel.main) return 'all';
+  if (m === sel.main) return 'main';
+  if (sel.extra.includes(m)) return 'extra';
+  return isAdj(sel.main, m) && sel.extra.length < 2 ? 'cand' : 'off';
+}
+function pick(m, fromSearch) {
+  let msg = '';
+  if (fromSearch || !sel.main) sel = {main: m, extra: []};
+  else if (m === sel.main) sel = {main: null, extra: []};
+  else if (sel.extra.includes(m)) sel.extra = sel.extra.filter(x => x !== m);
+  else if (!isAdj(sel.main, m)) msg = `La maille ${m} ne touche pas la maille ${sel.main} : elle ne peut pas être ajoutée.`;
+  else if (sel.extra.length >= 2) msg = 'Deux mailles contiguës au maximum : retire-en une avant d\'en ajouter une autre.';
+  else sel.extra.push(m);
+  try { localStorage.setItem(SKEY, JSON.stringify(sel)); } catch (e) { /* sans stockage */ }
+  renderSel(msg, true);
+}
+function renderSel(msg, zoom) {
+  document.querySelectorAll('#legend button').forEach(b => {
+    const m = +b.dataset.m, r = role(m);
+    b.dataset.role = r;
+    b.setAttribute('aria-pressed', String(r === 'main' || r === 'extra'));
+    b.querySelector('em').textContent = r === 'main' ? 'principale' : r === 'extra' ? 'contiguë' : '';
+    b.title = r === 'off' ? (sel.extra.length >= 2 && isAdj(sel.main, m) ? 'Déjà deux mailles contiguës choisies' : 'Non contiguë à la maille principale') : '';
+  });
+  const cands = sel.main ? COLORS.map((c, i) => i + 1).filter(m => m !== sel.main && isAdj(sel.main, m)) : [];
+  let h;
+  if (!sel.main) h = `<p class="note">Clique sur une maille (dans la liste ou son numéro sur la carte) pour la choisir comme <b>maille principale</b>.</p>`;
+  else {
+    const all = [sel.main, ...sel.extra];
+    h = `<div class="card"><div class="chips">${all.map(m => chip(m)).join('')}</div>`;
+    h += `<p class="note">${sel.extra.length < 2 ? `Ajoute jusqu'à ${2 - sel.extra.length} maille${sel.extra.length ? '' : 's'} contiguë${sel.extra.length ? '' : 's'} : ${cands.filter(m => !sel.extra.includes(m)).map(m => 'maille ' + m).join(', ') || 'aucune'}.` : 'Sélection complète : maille principale et deux mailles contiguës.'}${ADJ ? '' : ' (Contiguïté pas encore calculée : toutes les mailles sont proposées.)'}</p>`;
+    h += `<label class="note" style="display:flex;gap:6px;align-items:center;margin:4px 0 8px"><input type="checkbox" id="free"${free ? ' checked' : ''}> Proposer toutes les mailles (si la contiguïté calculée te semble fausse)</label>`;
+    h += `<button type="button" class="ghost" id="reset">Tout désélectionner</button></div>`;
+    h += all.map((m, i) => `<details${i === 0 ? ' open' : ''}><summary>${chip(m)}${i === 0 ? 'principale' : 'contiguë'} · ${ENTRIES.filter(e => e.m === m).length} rues</summary><table><tbody>${ENTRIES.filter(e => e.m === m).map(e => `<tr><td>${esc(e.s)}</td><td>${esc(e.r || 'toute la rue')}</td></tr>`).join('')}</tbody></table></details>`).join('');
+  }
+  if (msg) h = `<p class="warn">${esc(msg)}</p>` + h;
+  $('#detail').innerHTML = h;
+  const rb = $('#reset'); if (rb) rb.onclick = () => pick(sel.main);
+  const fb = $('#free'); if (fb) fb.onchange = () => { free = fb.checked; if (!free) sel.extra = sel.extra.filter(x => isAdj(sel.main, x)); renderSel('', false); };
+  restyle();
+  if (zoom && sel.main) {
+    const zs = [sel.main, ...sel.extra].map(m => ZONES[m]).filter(Boolean);
+    if (zs.length) map.fitBounds(L.featureGroup(zs).getBounds(), {padding: [30, 30]});
+  }
+}
+$('#legend').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) pick(+b.dataset.m); });
+
+const LOOK = {
+  all:   {line: 0.95, dot: 0.9, fill: 0.16, edge: 0.9, w: 2, dash: null},
+  main:  {line: 1, dot: 1, fill: 0.38, edge: 1, w: 4, dash: null},
+  extra: {line: 1, dot: 0.9, fill: 0.24, edge: 1, w: 3, dash: null},
+  cand:  {line: 0.5, dot: 0.35, fill: 0.07, edge: 0.8, w: 2, dash: '6 6'},
+  off:   {line: 0.12, dot: 0.08, fill: 0.02, edge: 0.15, w: 1, dash: null}
+};
+function restyle() {
+  for (const s of SEGS) s.line.setStyle({opacity: s.m ? LOOK[role(s.m)].line : (sel.main ? 0.15 : 0.95)});
+  for (const a of ADDR) { const L2 = LOOK[role(a.r.m)], hollow = a.r.q === 'rue' || a.r.q === 'proche'; a.mk.setStyle({opacity: Math.max(L2.dot, 0.08), fillOpacity: hollow ? 0 : L2.dot}); }
+  for (const [m, z] of Object.entries(ZONES)) { const L2 = LOOK[role(+m)]; z.setStyle({fillOpacity: L2.fill, opacity: L2.edge, weight: L2.w, dashArray: L2.dash}); }
+  for (const [m, mk] of Object.entries(LABELS)) { const r = role(+m); mk.setOpacity(r === 'off' ? 0.35 : 1); mk.setZIndexOffset(r === 'main' ? 1000 : r === 'extra' ? 500 : 0); }
+}
+const LABELS = {};
+
+/* contiguïté : deux mailles se touchent si leurs rues et adresses se trouvent dans des cellules de ~70 m voisines */
+function computeAdj(ptsBy) {
+  const CELL = 70, cells = {};
+  for (const [m, pts] of Object.entries(ptsBy)) { const set = new Set(); for (const [lon, lat] of pts) set.add(Math.floor(lon * KX / CELL) + ':' + Math.floor(lat * KY / CELL)); cells[m] = set; }
+  const adj = {}; for (let m = 1; m <= 11; m++) adj[m] = new Set();
+  const ms = Object.keys(cells).map(Number);
+  for (const a of ms) for (const b of ms) {
+    if (b <= a) continue;
+    let hits = 0;
+    for (const c of cells[a]) {
+      const [x, y] = c.split(':').map(Number);
+      for (let dx = -1; dx <= 1 && hits < 2; dx++) for (let dy = -1; dy <= 1 && hits < 2; dy++) if (cells[b].has((x + dx) + ':' + (y + dy))) hits++;
+      if (hits >= 2) break;
+    }
+    if (hits >= 2) { adj[a].add(b); adj[b].add(a); }
+  }
+  return adj;
+}
+
+/* ---------- données OSM ---------- */
+const QUERY = `[out:json][timeout:180];
+rel["boundary"="administrative"]["admin_level"="8"]["name"~"Watermael"]->.r;
+.r map_to_area->.a;
+.r out geom;
+nwr["addr:housenumber"]["addr:street"](area.a);
+out center tags qt;
+way["highway"]["name"](area.a);
+out geom tags qt;`;
+const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const CACHE = 'wb-mailles-osm-v1';
+const r6 = x => Math.round(x * 1e6) / 1e6;
+const status = h => { $('#status').innerHTML = h; };
+
+function slim(j) {
+  const B = [], A = [], W = [];
+  for (const el of j.elements || []) {
+    const t = el.tags || {};
+    if (el.type === 'relation' && t.boundary === 'administrative') {
+      for (const mb of el.members || []) if (mb.type === 'way' && mb.geometry && mb.role !== 'inner') B.push(mb.geometry.map(p => [r6(p.lat), r6(p.lon)]));
+    } else if (t['addr:housenumber'] && t['addr:street']) {
+      const c = el.type === 'node' ? el : el.center;
+      if (c) A.push([t['addr:street'], t['addr:housenumber'], r6(c.lat), r6(c.lon)]);
+    } else if (el.type === 'way' && t.highway && el.geometry) {
+      W.push([t['name:fr'] || t.name, el.geometry.map(p => [r6(p.lat), r6(p.lon)])]);
+    }
+  }
+  return {B, A, W, t: Date.now()};
+}
+
+async function fetchOSM() {
+  let lastErr;
+  for (const url of ENDPOINTS) {
+    try {
+      status(`Téléchargement des rues et adresses depuis OpenStreetMap (${new URL(url).host})… cela peut prendre 20 à 60 s.`);
+      const res = await fetch(url, {method: 'POST', body: 'data=' + encodeURIComponent(QUERY), headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const reader = res.body.getReader(); const chunks = []; let got = 0;
+      for (;;) {
+        const {done, value} = await reader.read(); if (done) break;
+        chunks.push(value); got += value.length;
+        status(`Téléchargement des données OpenStreetMap… ${(got / 1048576).toFixed(1)} Mo reçus`);
+      }
+      const text = await new Blob(chunks).text();
+      const d = slim(JSON.parse(text));
+      if (!d.A.length) throw new Error('aucune adresse reçue');
+      try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) { /* quota : sans cache */ }
+      return d;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+/* distance point-segment en mètres (projection locale) */
+const KX = 111320 * Math.cos(50.8 * Math.PI / 180), KY = 110540;
+function dSeg(p, a, b) {
+  const px = p[1] * KX, py = p[0] * KY, ax = a[1] * KX, ay = a[0] * KY, bx = b[1] * KX, by = b[0] * KY;
+  const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+  let t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+function build(d) {
+  gZones.clearLayers(); gStreets.clearLayers(); gAddr.clearLayers(); gLabels.clearLayers(); gBoundary.clearLayers();
+  ADDR = []; SEGS = []; ZONES = {}; ADJ = null; matched = new Set(); for (const k in LABELS) delete LABELS[k];
+  for (const ring of d.B) L.polyline(ring, {color: '#14213d', weight: 2, dashArray: '6 6', opacity: 0.7, interactive: false}).addTo(gBoundary);
+
+  const byKey = new Map();
+  for (const [st, hn, lat, lon] of d.A) {
+    const k = resolveKey(st); if (!k) continue;
+    const n = parseInt(hn, 10), r = assign(k, isNaN(n) ? null : n);
+    if (!r || r.m == null) continue;
+    const a = {k, st: st.split(/\s+-\s+/)[0], hn, n, ll: [lat, lon], r};
+    ADDR.push(a); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(a);
+  }
+  /* rues : chaque tronçon prend la maille majoritaire des adresses proches de la même rue */
+  for (const [nm, pts] of d.W) {
+    const k = resolveKey(nm); if (!k || pts.length < 2) continue;
+    matched.add(k);
+    const near = byKey.get(k) || [], ms = [...new Set(BYKEY.get(k).map(e => e.m))];
+    const segM = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const cnt = {};
+      for (const a of near) if (a.r.q !== 'rue' && dSeg(a.ll, pts[i], pts[i + 1]) < 60) cnt[a.r.m] = (cnt[a.r.m] || 0) + 1;
+      const best = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
+      segM.push(best ? +best[0] : (ms.length === 1 ? ms[0] : null));
+    }
+    for (let i = 0; i < segM.length; i++) if (segM[i] == null) segM[i] = segM[i - 1] ?? segM.slice(i).find(v => v != null) ?? null;
+    let start = 0;
+    for (let i = 1; i <= segM.length; i++) {
+      if (i === segM.length || segM[i] !== segM[start]) {
+        const m = segM[start], ll = pts.slice(start, i + 1);
+        const line = L.polyline(ll, {renderer: canvas, color: m ? COLORS[m - 1] : '#888', weight: 6, opacity: 0.95, dashArray: m ? null : '4 6'})
+          .bindTooltip(`<b>${esc(BYKEY.get(k)[0].s)}</b><br>${m ? chip(m) : 'Maille non déterminée'}`, {sticky: true})
+          .bindPopup(`<b>${esc(BYKEY.get(k)[0].s)}</b><br>${entriesTxt(k)}`)
+          .addTo(gStreets);
+        SEGS.push({m, k, ll, line});
+        start = i;
+      }
+    }
+  }
+  for (const a of ADDR) {
+    const c = COLORS[a.r.m - 1], hollow = a.r.q === 'rue' || a.r.q === 'proche';
+    a.mk = L.circleMarker(a.ll, {renderer: canvas, radius: 4, color: c, weight: hollow ? 1.5 : 1, fillColor: c, fillOpacity: hollow ? 0 : 0.9})
+      .bindPopup(() => `<b>${esc(a.st)} ${esc(a.hn)}</b><br>${chip(a.r.m)}${a.r.alts ? ' (aussi : ' + a.r.alts.filter(x => x !== a.r.m).map(x => 'maille ' + x).join(', ') + ')' : ''}<br><span class="note">${QTXT[a.r.q]}</span><br><span class="note">Liste : ${esc(a.r.e.s)} ${esc(a.r.e.r || '(toute la rue)')}</span>`)
+      .addTo(gAddr);
+  }
+  /* zones : enveloppe concave des adresses et tronçons de chaque maille */
+  const ptsBy = {};
+  for (let m = 1; m <= 11; m++) {
+    const pts = ADDR.filter(a => a.r.m === m && a.r.q !== 'rue').map(a => [a.ll[1], a.ll[0]]);
+    for (const s of SEGS) if (s.m === m) for (const p of s.ll) pts.push([p[1], p[0]]);
+    ptsBy[m] = pts;
+    if (pts.length < 3) continue;
+    const fc = turf.featureCollection(pts.map(p => turf.point(p)));
+    let poly = null;
+    try { poly = turf.concave(fc, {maxEdge: 0.3, units: 'kilometers'}); } catch (e) { poly = null; }
+    if (!poly) poly = turf.convex(fc);
+    if (!poly) continue;
+    ZONES[m] = L.geoJSON(poly, {style: {color: COLORS[m - 1], weight: 2, fillColor: COLORS[m - 1], fillOpacity: 0.16}, interactive: false}).addTo(gZones);
+    const c = turf.pointOnFeature(poly).geometry.coordinates;
+    LABELS[m] = L.marker([c[1], c[0]], {icon: L.divIcon({className: 'lbl', html: `<b style="background:${COLORS[m - 1]}">${m}</b>`, iconSize: [32, 32], iconAnchor: [16, 16]}), keyboard: false, title: 'Maille ' + m})
+      .on('click', () => pick(m)).addTo(gLabels);
+  }
+  const miss = [...BYKEY.keys()].filter(k => !matched.has(k));
+  $('#unm ul').innerHTML = miss.map(k => `<li>${esc(BYKEY.get(k)[0].s)} (maille ${[...new Set(BYKEY.get(k).map(e => e.m))].join(', ')})</li>`).join('') || '<li>Aucune</li>';
+  $('#unm summary').textContent = `Rues de la liste non trouvées sur OpenStreetMap (${miss.length})`;
+  const when = new Date(d.t).toLocaleDateString('fr-BE');
+  status(`${ADDR.length.toLocaleString('fr-BE')} adresses et ${matched.size} rues sur ${BYKEY.size} placées. Données OSM du ${when}. <button type="button" id="reload">Recharger</button>`);
+  $('#reload').onclick = () => { try { localStorage.removeItem(CACHE); } catch (e) {} load(); };
+  const all = Object.values(ZONES); if (all.length) map.fitBounds(L.featureGroup(all).getBounds(), {padding: [20, 20]});
+  ADJ = computeAdj(ptsBy);
+  if (sel.main) sel.extra = sel.extra.filter(x => isAdj(sel.main, x));
+  renderSel('', !!sel.main);
+}
+
+async function load() {
+  let d = null;
+  try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.t < 7 * 864e5) d = c; } catch (e) { d = null; }
+  try {
+    if (!d) d = await fetchOSM();
+    status('Calcul des mailles…');
+    setTimeout(() => build(d), 30);
+  } catch (e) {
+    status(`Impossible de joindre OpenStreetMap (${esc(e.message)}). La recherche par adresse et la liste restent utilisables. <button type="button" id="retry">Réessayer</button>`);
+    $('#retry').onclick = load;
+  }
+}
+
+/* ---------- recherche ---------- */
+function findKey(txt) {
+  const k = norm(txt); if (!k) return null;
+  if (BYKEY.has(k)) return k;
+  const r = resolveKey(txt); if (r) return r;
+  const cand = [...BYKEY.keys()].filter(x => x.includes(k) || strip(x).includes(strip(k)));
+  return cand.length === 1 ? cand[0] : (cand.length ? cand : null);
+}
+$('#sf').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const v = $('#q').value.trim(); if (!v) return;
+  const mm = v.match(/^(.*?)[\s,]+(\d+)\s*[a-zA-Z]?\s*$/);
+  const street = mm ? mm[1] : v, n = mm ? +mm[2] : null;
+  const k = findKey(street);
+  if (!k) { $('#res').innerHTML = `<div class="card">Rue introuvable dans la liste des mailles. Elle n'est peut-être pas en zone réglementée par maille.</div>`; return; }
+  if (Array.isArray(k)) { $('#res').innerHTML = `<div class="card">Plusieurs rues correspondent : ${k.slice(0, 8).map(x => esc(BYKEY.get(x)[0].s)).join(', ')}.</div>`; return; }
+  const r = assign(k, n), name = BYKEY.get(k)[0].s;
+  let html = `<div class="card"><b>${esc(name)}${n != null ? ' ' + n : ''}</b><br>`;
+  html += r && r.m ? `${chip(r.m)}${r.alts ? 'ou ' + r.alts.filter(x => x !== r.m).map(x => 'maille ' + x).join(', ') : ''}<br><span class="note">${n == null ? 'Indiquez un numéro pour plus de précision.' : QTXT[r.q]}</span>` : `Rue partagée entre ${r.alts.map(x => 'maille ' + x).join(', ')} : indiquez le numéro.`;
+  html += `<br><span class="note">${entriesTxt(k)}</span>`;
+  if (r && r.m) html += `<br><button type="button" class="ghost" id="setmain" style="margin-top:8px">Choisir la maille ${r.m} comme principale</button>`;
+  html += '</div>';
+  $('#res').innerHTML = html;
+  const sm = $('#setmain'); if (sm) sm.onclick = () => pick(r.m, true);
+  if (pin) { map.removeLayer(pin); pin = null; }
+  const a = n != null && ADDR.find(x => x.k === k && x.n === n);
+  if (a) { map.flyTo(a.ll, 18); pin = L.circleMarker(a.ll, {radius: 12, color: '#14213d', weight: 3, fill: false, interactive: false}).addTo(map); setTimeout(() => a.mk.openPopup(), 900); }
+  else { const segs = SEGS.filter(s => s.k === k); if (segs.length) map.fitBounds(L.featureGroup(segs.map(s => s.line)).getBounds(), {padding: [60, 60], maxZoom: 17}); }
+});
+
+const tog = (id, g) => $(id).addEventListener('change', e => e.target.checked ? g.addTo(map) : map.removeLayer(g));
+renderSel('', false);
+tog('#lz', gZones); tog('#lr', gStreets); tog('#la', gAddr);
+$('#lz').addEventListener('change', e => e.target.checked ? gLabels.addTo(map) : map.removeLayer(gLabels));
+load();
+}
+</script>
+</body>
+</html>

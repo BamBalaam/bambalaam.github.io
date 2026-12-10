@@ -6,7 +6,7 @@ hide:
 
 # Projects
 
-A selection of personal and open-source projects.
+## Open-source projects
 
 <div class="projects-grid">
   <div class="project-card">
@@ -21,6 +21,19 @@ A selection of personal and open-source projects.
     <p>Browse all public repositories on GitHub.</p>
     <div class="project-tags">
       <span class="project-tag">Open Source</span>
+    </div>
+  </div>
+</div>
+
+## Citizen Support
+
+<div class="projects-grid">
+  <div class="project-card">
+    <h3><a href="watermailles-boitsfort/" target="_blank">Watermailles-Boitsfort</a></h3>
+    <p>Interactive OpenStreetMap of the 11 parking zones ("mailles") of Watermael-Boitsfort: streets and addresses coloured by zone, with address search to find yours.</p>
+    <div class="project-tags">
+      <span class="project-tag">OpenStreetMap</span>
+      <span class="project-tag">JavaScript</span>
     </div>
   </div>
 </div>
