@@ -630,17 +630,28 @@ function build(d) {
   $('#unm ul').innerHTML = miss.map(k => `<li>${esc(BYKEY.get(k)[0].s)} (maille ${[...new Set(BYKEY.get(k).map(e => e.m))].join(', ')})</li>`).join('') || '<li>Aucune</li>';
   $('#unm summary').textContent = `Rues de la liste non trouvées sur OpenStreetMap (${miss.length})`;
   const when = new Date(d.t).toLocaleDateString('fr-BE');
-  status(`${ADDR.length.toLocaleString('fr-BE')} adresses et ${matched.size} rues sur ${BYKEY.size} placées. Données OSM du ${when}. <button type="button" id="reload">Recharger</button>`);
-  $('#reload').onclick = () => { try { localStorage.removeItem(CACHE); } catch (e) {} load(); };
+  status(`${ADDR.length.toLocaleString('fr-BE')} adresses et ${matched.size} rues sur ${BYKEY.size} placées. Données OSM du ${when}.`);
   const all = Object.values(ZONES); if (all.length) map.fitBounds(L.featureGroup(all).getBounds(), {padding: [20, 20]});
   ADJ = computeAdj(ptsBy);
   if (sel.main) sel.extra = sel.extra.filter(x => isAdj(sel.main, x));
   renderSel('', !!sel.main);
 }
 
+/* données pré-téléchargées (data.json, à côté de la page, rafraîchi par scripts/update_watermailles.py) */
+async function fetchLocal() {
+  try {
+    const res = await fetch('data.json', {cache: 'no-cache'});
+    if (!res.ok) return null;
+    const d = await res.json();
+    return d && d.A && d.A.length ? d : null;
+  } catch (e) { return null; }
+}
+
 async function load() {
-  let d = null;
-  try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.t < 7 * 864e5) d = c; } catch (e) { d = null; }
+  status('Chargement des rues et adresses…');
+  let d = await fetchLocal();
+  /* secours si data.json est absent : cache du navigateur, puis Overpass */
+  if (!d) try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.t < 7 * 864e5) d = c; } catch (e) { /* sans cache */ }
   try {
     if (!d) d = await fetchOSM();
     status('Calcul des mailles…');
