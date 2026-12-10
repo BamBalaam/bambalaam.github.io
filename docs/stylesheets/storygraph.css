@@ -1,4 +1,4 @@
-/* Currently-reading shelf rendered by hooks/storygraph.py */
+/* StoryGraph shelves rendered by hooks/storygraph.py */
 
 .storygraph-shelf {
   display: flex;
@@ -31,6 +31,25 @@
 .storygraph-cover:hover img {
   transform: translateY(-3px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+/* Recently-read shelf: same layout, smaller covers */
+
+.storygraph-shelf--small {
+  gap: 1rem;
+}
+
+.storygraph-shelf--small .storygraph-book {
+  width: 4.5rem;
+}
+
+.storygraph-shelf--small .storygraph-cover img {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.storygraph-shelf--small .storygraph-cover:hover img {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .storygraph-empty {
